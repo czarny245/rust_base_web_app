@@ -6,5 +6,4 @@ https://www.youtube.com/watch?v=XZtlD_m59sM&list=PL7r-PXl6ZPcCIOFaL7nVHXZvBmHNhr
 -w is for watch [dir]
 -x is for execute
 `cargo watch -q -c -w src/ -w .cargo/ -x run`
-`cargo watch -q -c -w tests/ -x "test -q quick_dev -- --nocapture"`
-
+`cargo watch -q -c -w examples/ -x "run -p crust --example quick_dev"`
