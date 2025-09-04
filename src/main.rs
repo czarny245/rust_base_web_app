@@ -17,7 +17,7 @@ use crate::web::{routes_login, routes_static};
 use axum::{middleware, Router};
 use std::net::SocketAddr;
 use tower_cookies::CookieManagerLayer;
-use tracing::debug;
+use tracing::info;
 use tracing_subscriber::EnvFilter;
 
 // endregion: --- Modules
@@ -47,7 +47,7 @@ async fn main() -> Result<()> {
         .fallback_service(routes_static::serve_dir());
 
     let addr = SocketAddr::from(([127, 0, 0, 1], 8080));
-    debug!("{:<12} - {addr}\n", "LISTENING");
+    info!("{:<12} - {addr}\n", "LISTENING");
 
     let listener = tokio::net::TcpListener::bind(&addr).await.unwrap();
     axum::serve(listener, app).await.unwrap();
