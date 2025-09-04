@@ -1,3 +1,4 @@
+use crate::config;
 use axum::handler::HandlerWithoutStateExt;
 use axum::http::StatusCode;
 use axum::response::Response;
@@ -6,8 +7,6 @@ use axum::Json;
 use serde_json::json;
 use tower_http::services::ServeDir;
 
-const WEB_FOLDER: &str = "web-folder";
-
 // Note: Here we can just return a MethodRouter rather than a full Router
 //       since ServeDir is a service.
 pub fn serve_dir() -> MethodRouter {
@@ -15,5 +14,5 @@ pub fn serve_dir() -> MethodRouter {
         (StatusCode::NOT_FOUND, "Resource not found")
     }
 
-    any_service(ServeDir::new(WEB_FOLDER).not_found_service(handle_404.into_service()))
+    any_service(ServeDir::new(&config().WEB_FOLDER).not_found_service(handle_404.into_service()))
 }

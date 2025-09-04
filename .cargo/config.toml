@@ -6,3 +6,13 @@
 
 # Scope down tracing, to filter out external lib tracing.
 RUST_LOG="crust=debug"
+
+# -- Service env ariables
+# IMPORTANT:
+#   For cargo commands only.
+#   For deployed env, should be managed by container
+#   (e.g., Kubernetes).
+
+
+## -- ConfigMap
+SERVICE_WEB_FOLDER="web-folder/"
