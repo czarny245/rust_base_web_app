@@ -1,0 +1,10 @@
+<!-- ref -->
+https://www.youtube.com/watch?v=XZtlD_m59sM&list=PL7r-PXl6ZPcCIOFaL7nVHXZvBmHNhrh_Q&index=3
+<!-- dev -->
+-q is for quiet
+-c is for clear
+-w is for watch [dir]
+-x is for execute
+`cargo watch -q -c -w src/ -w .cargo/ -x run`
+`cargo watch -q -c -w tests/ -x "test -q quick_dev -- --nocapture"`
+
