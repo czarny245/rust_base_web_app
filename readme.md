@@ -1,3 +1,4 @@
+## Dev (watch)
 <!-- ref -->
 https://www.youtube.com/watch?v=XZtlD_m59sM&list=PL7r-PXl6ZPcCIOFaL7nVHXZvBmHNhrh_Q&index=3
 <!-- dev -->
@@ -7,9 +8,29 @@ https://www.youtube.com/watch?v=XZtlD_m59sM&list=PL7r-PXl6ZPcCIOFaL7nVHXZvBmHNhr
 -x is for execute
 ```sh
 # run the server
-`cargo watch -q -c -w src/ -w .cargo/ -x run`
+cargo watch -q -c -w src/ -w .cargo/ -x run
 
 # run test requests
-`cargo watch -q -c -w examples/ -x "run -p crust --example quick_dev"`
+cargo watch -q -c -w examples/ -x "run -p crust --example quick_dev"
 
+```
+
+## Starting the dev DB
+```sh
+# Start postgresql server docker image:
+docker run --rm --name pg -p 5432:5432 \
+    -e POSTGRES_PASSWORD=welcome \
+    postgres:17
+
+# (optional) To have a psql terminal on pg.
+docker exec -it -u postgres pg psql
+```
+
+
+## Unit Test (watch)
+```sh
+cargo watch -q -c -x "test -- --nocapture"
+
+# Specific test with filter.
+cargo watch -q -c -x "test model::task::tests::test_create_ok"
 ```
