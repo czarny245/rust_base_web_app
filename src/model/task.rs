@@ -4,74 +4,79 @@ use crate::model::ModelManager;
 use crate::model::Result;
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
+use struct_field_names_as_array::FieldNamesAsArray;
 
-#[derive(Debug, Clone, FromRow, Serialize)]
+use super::base;
+use super::base::DbBmc;
+
+#[derive(Debug, Clone, FromRow, Serialize, FieldNamesAsArray)]
 pub struct Task {
     pub id: i64,
     pub title: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, FieldNamesAsArray)]
 pub struct TaskForCreate {
     pub title: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, FieldNamesAsArray)]
 pub struct TaskForUpdate {
     pub title: Option<String>,
 }
 
 pub struct TaskBmc;
 
+impl DbBmc for TaskBmc {
+    const TABLE: &'static str = "task";
+}
+
 impl TaskBmc {
-    pub async fn create(_ctx: &Ctx, mm: &ModelManager, taks_c: TaskForCreate) -> Result<i64> {
-        let db = mm.db();
-
-        let (id,) =
-            sqlx::query_as::<_, (i64,)>("INSERT INTO task (title) values ($1) returning id")
-                .bind(taks_c.title)
-                .fetch_one(db)
-                .await?;
-
-        Ok((id))
-    }
-
-    pub async fn list(_ctx: &Ctx, mm: &ModelManager) -> Result<Vec<Task>> {
-        let db = mm.db();
-
-        let tasks: Vec<Task> = sqlx::query_as("SELECT id, title FROM task")
-            .fetch_all(db)
-            .await?;
-
-        Ok((tasks))
-    }
-
-    pub async fn get(_ctx: &Ctx, mm: &ModelManager, id: i64) -> Result<Task> {
-        let db = mm.db();
-
-        let task: Task = sqlx::query_as("SELECT id, title FROM task where id = $1")
-            .bind(id)
-            .fetch_optional(db)
-            .await?
-            .ok_or(Error::EntityNotFound { entity: "task", id })?;
-
-        Ok((task))
-    }
-
-    pub async fn delete(_ctx: &Ctx, mm: &ModelManager, id: i64) -> Result<()> {
-        let db = mm.db();
-
-        let rows: u64 = sqlx::query("DELETE from task where id = $1")
-            .bind(id)
-            .execute(db)
-            .await?
-            .rows_affected();
-
-        if rows == 0 {
-            return Err(Error::EntityNotFound { entity: "task", id });
+    pub async fn create(ctx: &Ctx, mm: &ModelManager, task_c: TaskForCreate) -> Result<i64> {
+        let mut data: Vec<String> = Vec::new();
+        if (task_c.title == "") {
+            data.push("NULL".to_string());
+        } else {
+            data.push(format!("'{}'", &task_c.title))
         }
 
-        Ok(())
+        base::create::<Self>(ctx, mm, &TaskForCreate::FIELD_NAMES_AS_ARRAY, data).await
+    }
+
+    pub async fn list(ctx: &Ctx, mm: &ModelManager) -> Result<Vec<Task>> {
+        base::list::<Self, _>(ctx, mm, &Task::FIELD_NAMES_AS_ARRAY).await
+    }
+
+    pub async fn get(ctx: &Ctx, mm: &ModelManager, id: i64) -> Result<Task> {
+        // for generics we use Self(TaskBmc) for MC and Taks for E
+        // as Task is also indicated as a return, we can leave an "_". The compiler will infer it.
+        base::get::<Self, _>(ctx, mm, id, &Task::FIELD_NAMES_AS_ARRAY).await
+    }
+
+    pub async fn update(
+        ctx: &Ctx,
+        mm: &ModelManager,
+        id: i64,
+        task_u: TaskForUpdate,
+    ) -> Result<()> {
+        let mut data: Vec<String> = Vec::new();
+
+        match task_u.title {
+            Some(title) => {
+                if (title == "") {
+                    data.push("NULL".to_string());
+                } else {
+                    data.push(title)
+                }
+            }
+            None => data.push("NULL".to_string()),
+        }
+
+        base::update::<Self>(ctx, mm, &TaskForUpdate::FIELD_NAMES_AS_ARRAY, &data, id).await
+    }
+
+    pub async fn delete(ctx: &Ctx, mm: &ModelManager, id: i64) -> Result<()> {
+        base::delete::<Self>(ctx, mm, id).await
     }
 }
 
@@ -115,7 +120,7 @@ mod test {
         let mm = _dev_utils::init_test().await;
         let ctx = Ctx::root_ctx();
         let titles = &["title_1", "title_2"];
-        _dev_utils::seed_tasks(&ctx, &mm, titles);
+        _dev_utils::seed_tasks(&ctx, &mm, titles).await?;
 
         // -- Exec
         let tasks = TaskBmc::list(&ctx, &mm).await?;
@@ -155,6 +160,35 @@ mod test {
                 id: fx_id
             })
         ),);
+
+        Ok(())
+    }
+
+    #[serial]
+    #[tokio::test]
+    async fn test_update_ok() -> Result<()> {
+        // -- Setup & Fixtures
+        let mm = _dev_utils::init_test().await;
+        let ctx = Ctx::root_ctx();
+        let titles = &["title_1", "title_2"];
+        let tasks = _dev_utils::seed_tasks(&ctx, &mm, titles).await?;
+        let fx_new_title = "updated_title_1";
+        let fx_task = TaskForUpdate {
+            title: Some(fx_new_title.to_string()),
+        };
+
+        // --Exec
+        let res = TaskBmc::update(&ctx, &mm, tasks[0].id, fx_task).await?;
+
+        // --Check
+        let task = TaskBmc::get(&ctx, &mm, tasks[0].id).await?;
+
+        assert_eq!(task.title, fx_new_title);
+
+        // -- Clean
+        for task in tasks.iter() {
+            TaskBmc::delete(&ctx, &mm, task.id).await?;
+        }
 
         Ok(())
     }

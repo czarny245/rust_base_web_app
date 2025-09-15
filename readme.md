@@ -18,7 +18,7 @@ cargo watch -q -c -w examples/ -x "run -p crust --example quick_dev"
 ## Starting the dev DB
 ```sh
 # Start postgresql server docker image:
-docker run --rm --name pg -p 5432:5432 \
+sudo docker run -d --rm --name pg -p 5432:5432 \
     -e POSTGRES_PASSWORD=welcome \
     postgres:17
 

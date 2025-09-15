@@ -16,9 +16,11 @@
 //! - ModelManager are designed to be passed as an argument
 //!   to all Model Controllers functions.
 
+mod base;
 mod error;
 mod store;
 pub mod task;
+mod util;
 
 use store::{new_db_pool, Db};
 
