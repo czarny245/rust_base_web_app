@@ -1,6 +1,10 @@
+use std::str::FromStr;
+
+use crate::crypt::token::{generate_token, validate_web_token, Token};
 use crate::ctx::Ctx;
+use crate::model::user::{UserBmc, UserForAuth};
 use crate::model::ModelManager;
-use crate::web::AUTH_TOKEN;
+use crate::web::{set_token_cookie, AUTH_TOKEN};
 use crate::web::{Error, Result};
 use async_trait::async_trait;
 use axum::extract::Request;
@@ -22,27 +26,52 @@ pub async fn mw_ctx_require(ctx: Result<Ctx>, req: Request, next: Next) -> Resul
 }
 
 pub async fn mw_ctx_resolve(
-    _mm: State<ModelManager>,
+    mm: State<ModelManager>,
     cookies: Cookies,
     mut req: Request,
     next: Next,
 ) -> Result<Response> {
     debug!("{:<12} - mw_ctx_resolve", "MIDDLEWARE");
 
-    let auth_token = cookies.get(AUTH_TOKEN).map(|c| c.value().to_string());
+    let ctx_ext_result = _ctx_resolve(mm, &cookies).await;
 
-    // FIXME - Compute real CtxAuthResult<Ctx>.
-    let result_ctx = Ctx::new(100).map_err(|ex| CtxExtError::CtxCreateFail(ex.to_string()));
-
-    // Remove the cookie if something went wrong other than NoAuthTokenCookie.
-    if result_ctx.is_err() && !matches!(result_ctx, Err(CtxExtError::TokenNotInCookie)) {
-        cookies.remove(Cookie::new(AUTH_TOKEN, ""))
+    if ctx_ext_result.is_err() && !matches!(ctx_ext_result, Err(CtxExtError::TokenNotInCookie)) {
+        cookies.remove(Cookie::from(AUTH_TOKEN));
     }
 
-    // Store the ctx_result in the request extension.
-    req.extensions_mut().insert(result_ctx);
+    // Store the ctx_ext_result in the request extension
+    // (for Ctx extractor).
+    req.extensions_mut().insert(ctx_ext_result);
 
     Ok(next.run(req).await)
+}
+
+async fn _ctx_resolve(mm: State<ModelManager>, cookies: &Cookies) -> CtxExtResult {
+    // -- Get Token String
+    let token: String = cookies
+        .get(AUTH_TOKEN)
+        .map(|c| c.value().to_string())
+        .ok_or(CtxExtError::TokenNotInCookie)?;
+
+    // -- Parse Token
+    let token: Token = token.parse().map_err(|_| CtxExtError::TokenWrongFormat)?;
+
+    // -- Get UserForAuth
+    let user: UserForAuth = UserBmc::first_by_username(&Ctx::root_ctx(), &mm, &token.ident)
+        .await
+        .map_err(|e| CtxExtError::ModelAccessError(e.to_string()))?
+        .ok_or(CtxExtError::UserNotFound)?;
+
+    // -- Validate Token
+    validate_web_token(&token, &user.token_salt.to_string())
+        .map_err(|_| CtxExtError::FailValidate)?;
+
+    // -- Update Token
+    set_token_cookie(cookies, &user.username, &user.token_salt.to_string())
+        .map_err(|_| CtxExtError::CannotSetTokenCookie)?;
+
+    // -- Create CtxExtResult
+    Ctx::new(user.id).map_err(|e| CtxExtError::CtxCreateFail(e.to_string()))
 }
 
 // region:    --- Ctx Extractor
@@ -68,6 +97,11 @@ type CtxExtResult = core::result::Result<Ctx, CtxExtError>;
 #[derive(Clone, Serialize, Debug)]
 pub enum CtxExtError {
     TokenNotInCookie,
+    TokenWrongFormat,
+    UserNotFound,
+    FailValidate,
+    CannotSetTokenCookie,
+    ModelAccessError(String),
     CtxNotInRequestExt,
     CtxCreateFail(String),
 }

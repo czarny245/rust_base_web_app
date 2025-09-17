@@ -17,10 +17,20 @@ async fn main() -> Result<()> {
         "/api/login",
         json!({
             "username": "demo1",
-            "pwd": "masloDDD"
+            "pwd": "maslo"
         }),
     );
     req_login.await?.print().await?;
+
+    let req_login = hc.do_post(
+        "/api/logoff",
+        json!({
+           "logoff": true
+        }),
+    );
+    req_login.await?.print().await?;
+
+    hc.do_get("/hello").await?.print().await?;
 
     //let req_post_ticket = hc.do_post(
     //    "/api/tickets",
