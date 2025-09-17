@@ -7,6 +7,7 @@ use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use serde_json::json;
+use std::sync::Arc;
 use tracing::{debug, info};
 use uuid::Uuid;
 
@@ -46,7 +47,10 @@ pub async fn mw_reponse_map(
     let uuid = Uuid::new_v4();
 
     // -- Get the eventual response error.
-    let web_error = res.extensions().get::<web::Error>();
+    // !IMPORTANT to extract value from the response extensions you have
+    // to use the identical typing. In this case the Arc wrappeb error
+    // as it is injected in IntoResponse function
+    let web_error = res.extensions().get::<Arc<web::Error>>();
     let client_status_error = web_error.map(|se| se.client_status_and_error());
 
     // -- If client error, build the new reponse.
@@ -61,7 +65,6 @@ pub async fn mw_reponse_map(
             });
 
             info!("CLIENT ERROR BODY:\n{client_error_body}");
-
             // Build the new response from the client_error_body
             (*status_code, Json(client_error_body)).into_response()
         });

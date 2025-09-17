@@ -17,7 +17,7 @@ async fn main() -> Result<()> {
         "/api/login",
         json!({
             "username": "demo1",
-            "pwd": "welcome"
+            "pwd": "masloDDD"
         }),
     );
     req_login.await?.print().await?;
@@ -29,15 +29,15 @@ async fn main() -> Result<()> {
     //    }),
     //);
     //req_post_ticket.await?.print().await?;
-    //
+
     //let req_get_tickets = hc.do_get("/api/tickets");
     //req_get_tickets.await?.print().await?;
-    //
+
     //let req_del_ticket = hc.do_delete("/api/tickets/1");
     //req_del_ticket.await?.print().await?;
 
-    let req_hello = hc.do_get("/api/hello");
-    req_hello.await?.print().await?;
+    //let req_hello = hc.do_get("/api/hello");
+    //req_hello.await?.print().await?;
 
     Ok(())
 }

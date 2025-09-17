@@ -20,6 +20,11 @@ RUST_LOG="crust=debug"
 
 SERVICE_DB_URL="postgres://app_user:dev_only_pwd@localhost/app_db"
 
+SERVICE_PWD_KEY="wDHXABMAVEn73-AVFZ-yIWa3ljhN4b3LJD6m21v7b1XQUadqNf4PPb80n5DvoKyNhrzlPIs6xXTy2-iL529wVQ"
 
+SERVICE_TOKEN_KEY="DG0akTJH62dPnOS-Bctf82KoNPRW_Xgl2AfHRhpO2T7VztOuJQrbzntOIWftkhbnxvYhTcKtu_OTOP8qPVKK-g"
+SERVICE_TOKEN_DURATION_SEC="1800" # 30 min
+  
 ## -- ConfigMap
+# In deployed images, probably use absolute path.
 SERVICE_WEB_FOLDER="web-folder/"
