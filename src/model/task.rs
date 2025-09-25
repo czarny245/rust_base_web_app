@@ -2,6 +2,10 @@ use crate::ctx::Ctx;
 use crate::model::Error;
 use crate::model::ModelManager;
 use crate::model::Result;
+use sea_query::enum_def;
+use sea_query::Expr;
+use sea_query::Iden;
+use sea_query::SimpleExpr;
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 use struct_field_names_as_array::FieldNamesAsArray;
@@ -10,6 +14,7 @@ use super::base;
 use super::base::DbBmc;
 
 #[derive(Debug, Clone, FromRow, Serialize, FieldNamesAsArray)]
+#[enum_def] // creates TaskIden (which implements Iden from sea_query)
 pub struct Task {
     pub id: i64,
     pub title: String,
@@ -33,24 +38,28 @@ impl DbBmc for TaskBmc {
 
 impl TaskBmc {
     pub async fn create(ctx: &Ctx, mm: &ModelManager, task_c: TaskForCreate) -> Result<i64> {
-        let mut data: Vec<String> = Vec::new();
+        let columns = &[TaskIden::Title];
+
+        let mut data: Vec<SimpleExpr> = Vec::new();
         if (task_c.title == "") {
-            data.push("NULL".to_string());
+            data.push(Expr::value("NULL"));
         } else {
-            data.push(format!("'{}'", &task_c.title))
+            data.push(Expr::value(task_c.title));
         }
 
-        base::create::<Self>(ctx, mm, &TaskForCreate::FIELD_NAMES_AS_ARRAY, data).await
+        base::create::<Self, TaskIden>(ctx, mm, columns, data).await
     }
 
     pub async fn list(ctx: &Ctx, mm: &ModelManager) -> Result<Vec<Task>> {
-        base::list::<Self, _>(ctx, mm, &Task::FIELD_NAMES_AS_ARRAY).await
+        let columns = &[TaskIden::Id, TaskIden::Title];
+        base::list::<Self, _, TaskIden>(ctx, mm, columns).await
     }
 
     pub async fn get(ctx: &Ctx, mm: &ModelManager, id: i64) -> Result<Task> {
         // for generics we use Self(TaskBmc) for MC and Taks for E
         // as Task is also indicated as a return, we can leave an "_". The compiler will infer it.
-        base::get::<Self, _>(ctx, mm, id, &Task::FIELD_NAMES_AS_ARRAY).await
+        let columns = &[TaskIden::Id, TaskIden::Title];
+        base::get::<Self, _, TaskIden>(ctx, mm, id, columns).await
     }
 
     pub async fn update(
@@ -59,20 +68,10 @@ impl TaskBmc {
         id: i64,
         task_u: TaskForUpdate,
     ) -> Result<()> {
-        let mut data: Vec<String> = Vec::new();
+        let title = task_u.title.unwrap_or_else(|| "NULL".to_string());
+        let values = &[(TaskIden::Title, SimpleExpr::from(title))];
 
-        match task_u.title {
-            Some(title) => {
-                if (title == "") {
-                    data.push("NULL".to_string());
-                } else {
-                    data.push(title)
-                }
-            }
-            None => data.push("NULL".to_string()),
-        }
-
-        base::update::<Self>(ctx, mm, &TaskForUpdate::FIELD_NAMES_AS_ARRAY, &data, id).await
+        base::update::<Self, TaskIden>(ctx, mm, values, id).await
     }
 
     pub async fn delete(ctx: &Ctx, mm: &ModelManager, id: i64) -> Result<()> {

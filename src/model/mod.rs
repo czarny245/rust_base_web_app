@@ -21,7 +21,6 @@ mod error;
 mod store;
 pub mod task;
 pub mod user;
-mod util;
 
 use store::{new_db_pool, Db};
 

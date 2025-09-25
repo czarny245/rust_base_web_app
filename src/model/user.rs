@@ -1,5 +1,8 @@
+use sea_query::SimpleExpr;
+use sea_query_binder::SqlxBinder;
 use std::usize;
 
+use super::base::ColNames;
 use super::base::DbBmc;
 use crate::crypt::pwd;
 use crate::crypt::EncryptContent;
@@ -7,31 +10,65 @@ use crate::ctx::Ctx;
 use crate::model::Error;
 use crate::model::ModelManager;
 use crate::model::Result;
+use sea_query::enum_def;
+use sea_query::Expr;
+use sea_query::Iden;
+use sea_query::PostgresQueryBuilder;
+use sea_query::Query;
 use serde::{Deserialize, Serialize};
 use sqlx::postgres::PgRow;
 use sqlx::FromRow;
 use struct_field_names_as_array::FieldNamesAsArray;
 use uuid::Uuid;
 
+#[derive(Clone)]
+pub enum AppUserIden {
+    Table,
+    Id,
+    Username,
+    Pwd,
+    PwdSalt,
+    TokenSalt,
+}
+// Mapping between Enum variant and its corresponding string value
+impl Iden for AppUserIden {
+    fn unquoted(&self, s: &mut dyn std::fmt::Write) {
+        write!(
+            s,
+            "{}",
+            match self {
+                Self::Table => "app_user",
+                Self::Id => "id",
+                Self::Username => "username",
+                Self::Pwd => "pwd",
+                Self::PwdSalt => "pwd_salt",
+                Self::TokenSalt => "token_salt",
+            }
+        )
+        .unwrap();
+    }
+}
+
 #[derive(Clone, FieldNamesAsArray, Debug, Serialize, FromRow)]
-pub struct User {
+pub struct AppUser {
     pub id: i64,
     pub username: String,
 }
 
 #[derive(Deserialize)]
-pub struct UserForCreate {
+pub struct AppUserForCreate {
     pub username: String,
     pub pwd_clear: String,
 }
 
 #[derive(FieldNamesAsArray)]
-struct UserForInsert {
+struct AppUserForInsert {
     username: String,
 }
 
 #[derive(Clone, FieldNamesAsArray, Debug, FromRow)]
-pub struct UserForLogin {
+#[enum_def]
+pub struct AppUserForLogin {
     pub id: i64,
     pub username: String,
     //-- pwd and token info
@@ -41,7 +78,7 @@ pub struct UserForLogin {
 }
 
 #[derive(Clone, FieldNamesAsArray, Debug, FromRow)]
-pub struct UserForAuth {
+pub struct AppUserForAuth {
     pub id: i64,
     pub username: String,
 
@@ -49,27 +86,63 @@ pub struct UserForAuth {
     pub token_salt: Uuid,
 }
 
+// TODO: legacy solution to provide columns for getters, remove
 /// Marker trait
-pub trait UserBy<const N: usize>:
+pub trait AppUserBy<const N: usize>:
     FieldNamesAsArray<N> + for<'r> FromRow<'r, PgRow> + Unpin + Send
 {
 }
 
-impl UserBy<2> for User {}
-impl UserBy<5> for UserForLogin {}
-impl UserBy<3> for UserForAuth {}
+impl ColNames for AppUser {
+    type Iden = AppUserIden;
 
-pub struct UserBmc;
-impl DbBmc for UserBmc {
-    const TABLE: &'static str = "public.user";
+    fn list() -> &'static [Self::Iden] {
+        &[AppUserIden::Id, AppUserIden::Username]
+    }
 }
 
-impl UserBmc {
+impl ColNames for AppUserForLogin {
+    type Iden = AppUserIden;
+
+    fn list() -> &'static [Self::Iden] {
+        &[
+            AppUserIden::Id,
+            AppUserIden::Username,
+            AppUserIden::Pwd,
+            AppUserIden::PwdSalt,
+            AppUserIden::TokenSalt,
+        ]
+    }
+}
+
+impl ColNames for AppUserForAuth {
+    type Iden = AppUserIden;
+
+    fn list() -> &'static [Self::Iden] {
+        &[
+            AppUserIden::Id,
+            AppUserIden::Username,
+            AppUserIden::TokenSalt,
+        ]
+    }
+}
+
+impl AppUserBy<2> for AppUser {}
+impl AppUserBy<5> for AppUserForLogin {}
+impl AppUserBy<3> for AppUserForAuth {}
+
+pub struct AppUserBmc;
+impl DbBmc for AppUserBmc {
+    const TABLE: &'static str = "app_user";
+}
+
+impl AppUserBmc {
     pub async fn get<E, const N: usize>(ctx: &Ctx, mm: &ModelManager, id: i64) -> Result<E>
     where
-        E: UserBy<N>,
+        E: AppUserBy<N> + ColNames,
     {
-        super::base::get::<Self, _>(ctx, mm, id, &E::FIELD_NAMES_AS_ARRAY).await
+        let columns = E::list();
+        super::base::get::<Self, _, E::Iden>(ctx, mm, id, columns).await
     }
 
     pub async fn first_by_username<E, const N: usize>(
@@ -78,20 +151,18 @@ impl UserBmc {
         username: &str,
     ) -> Result<Option<E>>
     where
-        E: UserBy<N>,
+        E: AppUserBy<N> + ColNames,
     {
         let db = mm.db();
+        let mut query = Query::select();
+        query
+            .columns(E::list().iter().cloned())
+            .from(AppUserIden::Table)
+            .and_where(Expr::col(AppUserIden::Username).eq(username));
 
-        let sql = format!(
-            "SELECT {} FROM {} where username = $1",
-            E::FIELD_NAMES_AS_ARRAY.join(", "),
-            Self::TABLE,
-        );
+        let (sql, values) = query.build_sqlx(PostgresQueryBuilder);
 
-        let user: Option<E> = sqlx::query_as(&sql)
-            .bind(&username)
-            .fetch_optional(db)
-            .await?;
+        let user: Option<_> = sqlx::query_as_with(&sql, values).fetch_optional(db).await?;
 
         Ok(user)
     }
@@ -99,16 +170,22 @@ impl UserBmc {
     pub async fn update_pwd(ctx: &Ctx, mm: &ModelManager, id: i64, pwd_clear: &str) -> Result<()> {
         let db = mm.db();
 
-        let user: UserForLogin = Self::get(ctx, mm, id).await?;
+        let user: AppUserForLogin = Self::get(ctx, mm, id).await?;
 
         let pwd = pwd::encrypt_pwd(&EncryptContent {
             content: pwd_clear.to_string(),
             salt: user.pwd_salt.to_string(),
         })?;
 
-        let sql = format!("UPDATE {} SET pwd = $1", Self::TABLE);
-        sqlx::query(&sql)
-            .bind(pwd)
+        let mut query = Query::update();
+        query
+            .table(AppUserIden::Table)
+            .value(AppUserIden::Pwd, SimpleExpr::from(pwd))
+            .and_where(Expr::col(AppUserIden::Id).eq(id));
+
+        let (sql, values) = query.build_sqlx(PostgresQueryBuilder);
+
+        let count = sqlx::query_with(&sql, values)
             .execute(db)
             .await?
             .rows_affected();
@@ -133,7 +210,7 @@ mod test {
         let fx_username = "demo1";
 
         // -- Exec
-        let user: User = UserBmc::first_by_username(&ctx, &mm, fx_username)
+        let user: AppUser = AppUserBmc::first_by_username(&ctx, &mm, fx_username)
             .await?
             .context("Should have user 'demo1'")?;
 

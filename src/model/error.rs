@@ -1,38 +1,29 @@
 use crate::crypt;
 use crate::model::store;
+use derive_more::From;
 use serde::Serialize;
 use serde_with::{serde_as, DisplayFromStr};
 
 pub type Result<T> = core::result::Result<T, Error>;
 
 #[serde_as]
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, From)]
 pub enum Error {
-    EntityNotFound { entity: &'static str, id: i64 },
+    EntityNotFound {
+        entity: &'static str,
+        id: i64,
+    },
     // -- Modules
+    #[from]
     Store(store::Error),
+    #[from]
     Crypt(crypt::Error),
 
     // -- Externals
+    #[from]
     Sqlx(#[serde_as(as = "DisplayFromStr")] sqlx::Error),
-}
-
-impl From<sqlx::Error> for Error {
-    fn from(val: sqlx::Error) -> Self {
-        Self::Sqlx(val)
-    }
-}
-
-impl From<store::Error> for Error {
-    fn from(val: store::Error) -> Self {
-        Self::Store(val)
-    }
-}
-
-impl From<crypt::Error> for Error {
-    fn from(val: crypt::Error) -> Self {
-        Self::Crypt(val)
-    }
+    #[from]
+    SeaQuery(#[serde_as(as = "DisplayFromStr")] sea_query::error::Error),
 }
 
 impl core::fmt::Display for Error {

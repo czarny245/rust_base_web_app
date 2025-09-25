@@ -2,7 +2,7 @@ use std::str::FromStr;
 
 use crate::crypt::token::{generate_token, validate_web_token, Token};
 use crate::ctx::Ctx;
-use crate::model::user::{UserBmc, UserForAuth};
+use crate::model::user::{AppUserBmc, AppUserForAuth};
 use crate::model::ModelManager;
 use crate::web::{set_token_cookie, AUTH_TOKEN};
 use crate::web::{Error, Result};
@@ -57,7 +57,7 @@ async fn _ctx_resolve(mm: State<ModelManager>, cookies: &Cookies) -> CtxExtResul
     let token: Token = token.parse().map_err(|_| CtxExtError::TokenWrongFormat)?;
 
     // -- Get UserForAuth
-    let user: UserForAuth = UserBmc::first_by_username(&Ctx::root_ctx(), &mm, &token.ident)
+    let user: AppUserForAuth = AppUserBmc::first_by_username(&Ctx::root_ctx(), &mm, &token.ident)
         .await
         .map_err(|e| CtxExtError::ModelAccessError(e.to_string()))?
         .ok_or(CtxExtError::UserNotFound)?;

@@ -1,7 +1,7 @@
 use crate::config;
 use crate::crypt::{pwd, EncryptContent};
 use crate::ctx::Ctx;
-use crate::model::user::{UserBmc, UserForLogin};
+use crate::model::user::{AppUserBmc, AppUserForLogin};
 use crate::model::ModelManager;
 use crate::web::{self, remove_token_cookie, Error, Result};
 use axum::extract::State;
@@ -34,9 +34,10 @@ async fn api_login_handler(
 
     let root_ctx = Ctx::root_ctx();
 
-    let user: UserForLogin = UserBmc::first_by_username(&root_ctx, &mm, &username.to_string())
-        .await?
-        .ok_or(Error::LoginFailUsernameNotFound)?;
+    let user: AppUserForLogin =
+        AppUserBmc::first_by_username(&root_ctx, &mm, &username.to_string())
+            .await?
+            .ok_or(Error::LoginFailUsernameNotFound)?;
 
     let user_id = user.id;
     // -- Validate the password.

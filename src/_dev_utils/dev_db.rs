@@ -1,12 +1,12 @@
 use std::{fs, path::PathBuf, time::Duration};
 
 use sqlx::{postgres::PgPoolOptions, Executor, Pool, Postgres};
-use tracing::info;
+use tracing::{debug, info};
 
 use crate::{
     ctx::Ctx,
     model::{
-        user::{User, UserBmc},
+        user::{AppUser, AppUserBmc},
         ModelManager,
     },
 };
@@ -24,15 +24,6 @@ const SQL_DIR: &str = "./sql/dev_initial";
 const DEMO_PWD: &str = "maslo";
 
 pub async fn init_dev_db() -> Result<(), Box<dyn std::error::Error>> {
-    // debug
-    //for entry in fs::read_dir("./")? {
-    //    let entry = entry?;
-    //    let path = entry.path();
-    //    if let Some(path) = path.to_str() {
-    //        println!("{path}")
-    //    }
-    //}
-    // debug
     info!("{:<12} - init_dev_db()", "FOR-DEV-ONLY");
 
     // -- Create the app_db/app_user with the postgres user.
@@ -64,11 +55,11 @@ pub async fn init_dev_db() -> Result<(), Box<dyn std::error::Error>> {
     let ctx = Ctx::root_ctx();
 
     // -- Set demo1 pwd
-    let demo1_user: User = UserBmc::first_by_username(&ctx, &mm, "demo1")
+    let demo1_user: AppUser = AppUserBmc::first_by_username(&ctx, &mm, "demo1")
         .await?
         .unwrap();
 
-    UserBmc::update_pwd(&ctx, &mm, demo1_user.id, DEMO_PWD).await?;
+    AppUserBmc::update_pwd(&ctx, &mm, demo1_user.id, DEMO_PWD).await?;
     info!("{:<12} - init_dev_db - set demo1 pwd", "FOR-DEV-ONLY");
 
     Ok(())
@@ -84,6 +75,7 @@ async fn pexec(db: &Db, file: &str) -> Result<(), sqlx::Error> {
     let sqls: Vec<&str> = content.split(";").collect();
 
     for sql in sqls {
+        debug!("== EXEC QUERY: {sql}");
         sqlx::query(sql).execute(db).await?;
     }
 
