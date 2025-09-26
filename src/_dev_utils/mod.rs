@@ -50,6 +50,7 @@ pub async fn seed_tasks(ctx: &Ctx, mm: &ModelManager, titles: &[&str]) -> model:
         tasks.push(Task {
             id,
             title: title.to_string(),
+            done: false,
         });
     }
 

@@ -3,7 +3,7 @@ use crate::model::task::{Task, TaskBmc, TaskForCreate, TaskForUpdate};
 use crate::model::ModelManager;
 use crate::web::Result;
 
-use super::{ParamsForCreate, ParamsForUpdate, ParamsIded};
+use super::{ParamsForCreate, ParamsForUpdate, ParamsIded, ParamsList};
 
 pub async fn create_task(
     ctx: Ctx,
@@ -19,8 +19,8 @@ pub async fn create_task(
 }
 
 // TODO: need filter, ofset ect implementation
-pub async fn list_tasks(ctx: Ctx, mm: ModelManager) -> Result<Vec<Task>> {
-    let tasks = TaskBmc::list(&ctx, &mm).await?;
+pub async fn list_tasks(ctx: Ctx, mm: ModelManager, params: ParamsList) -> Result<Vec<Task>> {
+    let tasks = TaskBmc::list(&ctx, &mm, params.query_params).await?;
 
     Ok(tasks)
 }

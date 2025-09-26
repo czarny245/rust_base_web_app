@@ -1,12 +1,18 @@
+use std::str::FromStr;
+
 use crate::ctx::Ctx;
 use crate::model::ModelManager;
 use crate::model::{Error, Result};
+use crate::web::rpc::QueryParams;
 use sea_query::{
-    Expr, Iden, IdenList, IntoIden, IntoTableRef, PostgresQueryBuilder, Query, SimpleExpr, TableRef,
+    Cond, Condition, Expr, ExprTrait, Iden, IdenList, IntoIden, IntoTableRef, PostgresQueryBuilder,
+    Query, SimpleExpr, TableRef,
 };
 use sea_query_binder::SqlxBinder;
 use sqlx::postgres::PgRow;
 use sqlx::FromRow;
+use tracing::debug;
+use tracing::field::debug;
 
 pub trait DbBmc {
     const TABLE: &'static str;
@@ -21,12 +27,39 @@ pub enum CommonIden {
     Id,
 }
 
+/// trait that can be implemented by iden representing
+/// a table in the database, list() will return all columns(enums)
 pub trait ColNames {
     type Iden: Iden + Clone + 'static;
     fn list() -> &'static [Self::Iden];
 }
 
-fn colect_non_null_fields() {}
+fn prep_filter_conditions<T>(filters: QueryParams) -> Cond
+where
+    T: Iden + Clone + FromStr + 'static,
+{
+    let mut cond = Condition::all();
+
+    if let Some(eq_map) = filters.eq {
+        for (field, value) in eq_map {
+            if let Ok(col) = T::from_str(&field) {
+                cond = cond.add(Expr::col(col).eq(value));
+            }
+        }
+    }
+
+    if let Some(like_map) = filters.like {
+        for (field, value) in like_map {
+            if let Ok(col) = T::from_str(&field) {
+                cond = cond.add(Expr::col(col).like(format!("%{}%", value)));
+            }
+        }
+    }
+
+    cond
+}
+
+pub fn colect_non_null_fields() {}
 
 pub async fn create<MC, T>(
     _ctx: &Ctx,
@@ -84,16 +117,26 @@ where
     Ok((entity))
 }
 
-pub async fn list<MC, E, T>(_ctx: &Ctx, mm: &ModelManager, columns: &[T]) -> Result<Vec<E>>
+pub async fn list<MC, E, T>(
+    _ctx: &Ctx,
+    mm: &ModelManager,
+    columns: &[T],
+    query_params: Option<QueryParams>,
+) -> Result<Vec<E>>
 where
     MC: DbBmc,
     E: for<'r> FromRow<'r, PgRow> + Unpin + Send,
-    T: Iden + Clone + 'static,
+    T: Iden + Clone + FromStr + 'static,
 {
     let db = mm.db();
 
     let mut query = Query::select();
     query.columns(columns.iter().cloned()).from(MC::table_ref());
+
+    if let Some(query_params) = query_params {
+        let cond = prep_filter_conditions::<T>(query_params);
+        query.and_where(cond.into());
+    }
 
     let (sql, values) = query.build_sqlx(PostgresQueryBuilder);
     let entities: Vec<E> = sqlx::query_as_with::<_, E, _>(&sql, values)

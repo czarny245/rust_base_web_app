@@ -1,4 +1,6 @@
 mod task_rpc;
+use std::collections::HashMap;
+
 use task_rpc::{create_task, delete_task, list_tasks, update_task};
 use tracing::debug;
 
@@ -40,6 +42,23 @@ pub struct ParamsForUpdate<D> {
 #[derive(Deserialize)]
 pub struct ParamsIded {
     id: i64,
+}
+
+#[derive(Deserialize)]
+pub struct ParamsList {
+    query_params: Option<QueryParams>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct QueryParams {
+    pub eq: Option<HashMap<String, String>>,
+    pub like: Option<HashMap<String, String>>,
+    // TODO: extend by gt, gte, lt, lte ect
+    // every new implementation has to be added to prep_filter_conditions
+    // TODO: implement mandatory minimal limit
+    //pub limit: Option<i64>,
+    //pub offset: Option<i64>,
+    //pub page: Option<i64>,
 }
 
 pub fn routes(mm: ModelManager) -> Router {
@@ -107,7 +126,7 @@ async fn _rpc_handler(ctx: Ctx, mm: ModelManager, rpc_req: RpcRequest) -> Result
     let result_json: Value = match rpc_method.as_str() {
         // -- Task RPC methods.
         "create_task" => exec_rpc_fn!(create_task, ctx, mm, rpc_params),
-        "list_tasks" => exec_rpc_fn!(list_tasks, ctx, mm),
+        "list_tasks" => exec_rpc_fn!(list_tasks, ctx, mm, rpc_params),
         "update_task" => exec_rpc_fn!(update_task, ctx, mm, rpc_params),
         "delete_task" => exec_rpc_fn!(delete_task, ctx, mm, rpc_params),
 
