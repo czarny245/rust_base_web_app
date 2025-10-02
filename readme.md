@@ -8,10 +8,10 @@ https://www.youtube.com/watch?v=XZtlD_m59sM&list=PL7r-PXl6ZPcCIOFaL7nVHXZvBmHNhr
 -x is for execute
 ```sh
 # run the server
-cargo watch -q -c -w src/ -w .cargo/ -x run
+cargo watch -q -c -w crates/services/web-server/src/ -w crates/libs/ -w .cargo/ -x "run -p web-server"
 
 # run test requests
-cargo watch -q -c -w examples/ -x "run -p crust --example quick_dev"
+cargo watch -q -c -w crates/services/web-server/examples/ -x "run -p crust --example quick_dev"
 
 ```
 

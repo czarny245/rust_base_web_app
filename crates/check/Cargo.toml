@@ -1,0 +1,9 @@
+[package]
+name = "check"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+# -- App Libs
+lib-utils = { path = "../libs/lib-utils"}
+lib-auth = {path = "../libs/lib-auth"}
