@@ -1,3 +1,8 @@
+# [package]
+# name = "crust"
+# version = "0.1.0"
+# edition = "2024"
+
 [workspace.lints.rust]
 unsafe_code = "forbid"
 # unused = "allow" # For experimental dev
@@ -13,13 +18,7 @@ members = [
 
   # -- Application Services
   "crates/services/web-server",
-  # "crates/check",
 
   # # -- Tools 
   "crates/tools/gen-key",
 ]
-
-[package]
-name = "crust"
-version = "0.1.0"
-edition = "2024"

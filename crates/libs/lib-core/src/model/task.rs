@@ -231,7 +231,7 @@ mod test {
         };
 
         // --Exec
-        let res = TaskBmc::update(&ctx, &mm, tasks[0].id, fx_task).await?;
+        TaskBmc::update(&ctx, &mm, tasks[0].id, fx_task).await?;
 
         // --Check
         let task = TaskBmc::get(&ctx, &mm, tasks[0].id).await?;

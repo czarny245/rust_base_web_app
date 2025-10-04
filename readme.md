@@ -11,8 +11,7 @@ https://www.youtube.com/watch?v=XZtlD_m59sM&list=PL7r-PXl6ZPcCIOFaL7nVHXZvBmHNhr
 cargo watch -q -c -w crates/services/web-server/src/ -w crates/libs/ -w .cargo/ -x "run -p web-server"
 
 # run test requests
-cargo watch -q -c -w crates/services/web-server/examples/ -x "run -p crust --example quick_dev"
-
+cargo watch -q -c -w crates/services/web-server/examples/ -x "run -p web-server --example quick_dev"
 ```
 
 ## Starting the dev DB
@@ -31,6 +30,6 @@ docker exec -it -u postgres pg psql
 ```sh
 cargo watch -q -c -x "test -- --nocapture"
 
-# Specific test with filter.
-cargo watch -q -c -x "test model::task::tests::test_create_ok"
+# Specific test with filter example.
+cargo watch -q -c -x "test -p lib-core model::task::tests::test_create -- --nocapture"
 ```

@@ -3,7 +3,8 @@ use crate::web::{remove_token_cookie, set_token_cookie, Result};
 use axum::extract::State;
 use axum::routing::post;
 use axum::{Json, Router};
-use lib_auth::pwd_legacy::{validate_pwd, ContentToHash};
+use lib_auth::pwd::scheme::SchemeStatus;
+use lib_auth::pwd::{self, ContentToHash};
 use lib_core::ctx::Ctx;
 use lib_core::model::user::{AppUserBmc, AppUserForLogin};
 use lib_core::model::ModelManager;
@@ -45,7 +46,7 @@ async fn api_login_handler(
         return Err(Error::LoginFailUserHasNoPwd { user_id });
     };
 
-    validate_pwd(
+    let scheme_status = pwd::validate_pwd(
         &ContentToHash {
             content: pwd_clear.clone(),
             salt: user.pwd_salt,
@@ -54,8 +55,14 @@ async fn api_login_handler(
     )
     .map_err(|_| Error::LoginFailPwdNotMatching { user_id })?;
 
+    // Update password scheme if needed
+    if let SchemeStatus::Outdated = scheme_status {
+        debug!("pwd encrypt scheme outdated, upgrading.");
+        AppUserBmc::update_pwd(&root_ctx, &mm, user.id, &pwd_clear).await?;
+    }
+
     // -- Set the web token.
-    set_token_cookie(&cookies, &user.username, user.token_salt);
+    set_token_cookie(&cookies, &user.username, user.token_salt)?;
 
     // Create the success body.
     let body = Json(json!({

@@ -5,8 +5,7 @@
 [env]
 
 # Scope down tracing, to filter out external lib tracing.
-RUST_LOG="crust=debug"
-# RUST_LOG="web_server=debug,lib_core=debug,lib_auth=debug,lib_
+RUST_LOG="web_server=debug,lib_core=debug,lib_auth=debug,lib_utils=debug"
 
 # -- Service env ariables
 # IMPORTANT:

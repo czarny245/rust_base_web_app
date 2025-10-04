@@ -8,7 +8,7 @@ use crate::ctx::Ctx;
 use crate::model::error::Error;
 use crate::model::ModelManager;
 use crate::model::Result;
-use lib_auth::pwd_legacy;
+use lib_auth::pwd;
 use sea_query::enum_def;
 use sea_query::Expr;
 use sea_query::Iden;
@@ -167,7 +167,7 @@ impl AppUserBmc {
 
         let user: AppUserForLogin = Self::get(ctx, mm, id).await?;
 
-        let pwd = pwd_legacy::hash_pwd(&pwd_legacy::ContentToHash {
+        let pwd = pwd::hash_pwd(&pwd::ContentToHash {
             content: pwd_clear.to_string(),
             salt: user.pwd_salt,
         })?;

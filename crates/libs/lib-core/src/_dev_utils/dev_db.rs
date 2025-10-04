@@ -3,13 +3,8 @@ use std::{fs, path::PathBuf, time::Duration};
 use sqlx::{postgres::PgPoolOptions, Pool, Postgres};
 use tracing::{debug, info};
 
-use crate::{
-    ctx::Ctx,
-    model::{
-        user::{AppUser, AppUserBmc},
-        ModelManager,
-    },
-};
+use crate::model::user::{AppUser, AppUserBmc};
+use crate::{ctx::Ctx, model::ModelManager};
 
 type Db = Pool<Postgres>;
 
@@ -18,38 +13,51 @@ const PG_DEV_POSTGRES_URL: &str = "postgres://postgres:welcome@localhost/postgre
 const PG_DEV_APP_URL: &str = "postgres://app_user:dev_only_pwd@localhost/app_db";
 
 // sql files
-const SQL_RECREATE_DB: &str = "./sql/dev_initial/00-recreate-db.sql";
-const SQL_DIR: &str = "./sql/dev_initial";
+const SQL_RECREATE_DB: &str = "00-recreate-db.sql";
+const SQL_DIR: &str = "sql/dev_initial";
 
 const DEMO_PWD: &str = "maslo";
 
 pub async fn init_dev_db() -> Result<(), Box<dyn std::error::Error>> {
     info!("{:<12} - init_dev_db()", "FOR-DEV-ONLY");
 
+    // -- Get the sql_dir
+    // Note: This is because cargo test and cargo run won't give the same
+    //       current_dir given the worspace layout.
+    let current_dir = std::env::current_dir().unwrap();
+    let v: Vec<_> = current_dir.components().collect();
+    let path_comp = v.get(v.len().wrapping_sub(3));
+    let base_dir = if Some(true) == path_comp.map(|c| c.as_os_str() == "crates") {
+        v[..v.len() - 3].iter().collect::<PathBuf>()
+    } else {
+        current_dir.clone()
+    };
+    let sql_dir = base_dir.join(SQL_DIR);
+
     // -- Create the app_db/app_user with the postgres user.
     {
+        let sql_recreate_db_file = sql_dir.join(SQL_RECREATE_DB);
         let root_db = new_db_pool(PG_DEV_POSTGRES_URL).await?;
-        pexec(&root_db, SQL_RECREATE_DB).await?;
+        pexec(&root_db, &sql_recreate_db_file.to_str().unwrap()).await?;
     }
-    // -- Get sql files
-    let mut paths: Vec<PathBuf> = fs::read_dir(SQL_DIR)?
+
+    // -- Get sql files.
+    let mut paths: Vec<PathBuf> = fs::read_dir(sql_dir)?
         .filter_map(|entry| entry.ok().map(|e| e.path()))
         .collect();
-    // sort to ensure executed in order of the file names
     paths.sort();
 
-    // execute each file.
+    // -- SQL Execute each file.
     let app_db = new_db_pool(PG_DEV_APP_URL).await?;
+
     for path in paths {
-        if let Some(path) = path.to_str() {
-            //let path = path.replace('\\', "/"); //for windows
-            if path.ends_with(".sql") && path != SQL_RECREATE_DB {
-                pexec(&app_db, path).await?;
-            }
+        let path_str = path.to_string_lossy();
+
+        if path_str.ends_with(".sql") && !path_str.ends_with(SQL_RECREATE_DB) {
+            pexec(&app_db, &path.to_str().unwrap()).await?;
         }
     }
 
-    // encrypt test user pwd
     // -- Init model layer.
     let mm = ModelManager::new().await?;
     let ctx = Ctx::root_ctx();
@@ -58,7 +66,6 @@ pub async fn init_dev_db() -> Result<(), Box<dyn std::error::Error>> {
     let demo1_user: AppUser = AppUserBmc::first_by_username(&ctx, &mm, "demo1")
         .await?
         .unwrap();
-
     AppUserBmc::update_pwd(&ctx, &mm, demo1_user.id, DEMO_PWD).await?;
     info!("{:<12} - init_dev_db - set demo1 pwd", "FOR-DEV-ONLY");
 
