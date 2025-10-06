@@ -7,7 +7,7 @@ use std::str::FromStr;
 use lazy_regex::regex_captures;
 use uuid::Uuid;
 
-use crate::pwd::scheme::{get_scheme, DEFAULT_SCHEME};
+use crate::pwd::scheme::{get_scheme, Scheme, DEFAULT_SCHEME};
 
 pub use self::error::{Error, Result};
 
