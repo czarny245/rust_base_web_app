@@ -167,10 +167,11 @@ impl AppUserBmc {
 
         let user: AppUserForLogin = Self::get(ctx, mm, id).await?;
 
-        let pwd = pwd::hash_pwd(&pwd::ContentToHash {
+        let pwd = pwd::hash_pwd(pwd::ContentToHash {
             content: pwd_clear.to_string(),
             salt: user.pwd_salt,
-        })?;
+        })
+        .await?;
 
         let mut query = Query::update();
         query

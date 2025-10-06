@@ -3,8 +3,7 @@ use crate::web::{remove_token_cookie, set_token_cookie, Result};
 use axum::extract::State;
 use axum::routing::post;
 use axum::{Json, Router};
-use lib_auth::pwd::scheme::SchemeStatus;
-use lib_auth::pwd::{self, ContentToHash};
+use lib_auth::pwd::{self, ContentToHash, SchemeStatus};
 use lib_core::ctx::Ctx;
 use lib_core::model::user::{AppUserBmc, AppUserForLogin};
 use lib_core::model::ModelManager;
@@ -47,12 +46,13 @@ async fn api_login_handler(
     };
 
     let scheme_status = pwd::validate_pwd(
-        &ContentToHash {
+        ContentToHash {
             content: pwd_clear.clone(),
             salt: user.pwd_salt,
         },
-        &pwd.to_string(),
+        pwd.to_string(),
     )
+    .await
     .map_err(|_| Error::LoginFailPwdNotMatching { user_id })?;
 
     // Update password scheme if needed

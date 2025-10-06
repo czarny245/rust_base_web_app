@@ -7,6 +7,8 @@ pub type Result<T> = core::result::Result<T, Error>;
 
 #[derive(Debug, Serialize, From)]
 pub enum Error {
+    FailSpawnBlockForHash,
+    FailSpawnBlockForValidate,
     PwdWithSchemeFailedParse,
     #[from]
     Scheme(scheme::Error),
